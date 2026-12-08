@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14532d">
+  <title>KrediPro CI — Gestion des crédits</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    :root{--green:#14532d;--green2:#166534;--bg:#f4f7f4;--ink:#17231b;--muted:#647067;--line:#e1e8e1;--red:#b42318;--white:#fff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    header{background:var(--green);color:white;padding:20px max(18px,calc((100% - 1100px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}
+    header h1{margin:0;font-size:22px}header small{opacity:.85}.wrap{max-width:1100px;margin:22px auto;padding:0 16px}
+    .notice{background:#fff8e6;border:1px solid #f1d58a;padding:12px 14px;border-radius:12px;color:#664d03;margin-bottom:16px}
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}.stat,.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 2px 8px #10201008}
+    .stat span{display:block;color:var(--muted);font-size:13px}.stat strong{display:block;font-size:23px;margin-top:5px}
+    .layout{display:grid;grid-template-columns:340px 1fr;gap:16px}.panel h2{font-size:17px;margin:0 0 13px}
+    label{display:block;font-size:13px;font-weight:650;margin:11px 0 5px}input,select{width:100%;padding:11px 12px;border:1px solid #cfd8cf;border-radius:9px;font:inherit;background:white}
+    button,.btn{border:0;border-radius:9px;background:var(--green2);color:white;padding:11px 14px;font:600 14px system-ui;cursor:pointer;text-decoration:none;display:inline-block}
+    button.secondary{background:#e9f1ea;color:var(--green)}button.danger{background:#fff0ef;color:var(--red)}button:disabled{opacity:.5;cursor:not-allowed}
+    .full{width:100%;margin-top:12px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tab{background:#e8eee8;color:#314237}.tab.active{background:var(--green);color:white}
+    .toolbar{display:flex;gap:9px;align-items:center;justify-content:space-between;margin-bottom:12px}.toolbar input{max-width:260px}
+    .client{border:1px solid var(--line);border-radius:11px;padding:13px;margin:9px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}
+    .client strong{display:block}.muted{color:var(--muted);font-size:13px}.amount{font-weight:750;white-space:nowrap}.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+    .empty{text-align:center;color:var(--muted);padding:28px 12px}.hidden{display:none!important}.small{font-size:12px;color:var(--muted)}
+    .history-item{border-bottom:1px solid var(--line);padding:11px 0;display:flex;justify-content:space-between;gap:10px}
+    footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
+    @media(max-width:760px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:1fr}.stat strong{font-size:20px}header{padding:16px}.toolbar{align-items:stretch;flex-direction:column}.toolbar input{max-width:none}}
+  </style>
+</head>
+<body>
+<header>
+  <div><h1>🌿 KrediPro CI</h1><small>Le suivi simple des crédits de ton commerce</small></div>
+  <span class="small" style="color:#e5f4e8">Version prototype</span>
+</header>
+<main class="wrap">
+  <div class="notice"><strong>Important :</strong> cette première version conserve les données uniquement dans ce navigateur et sur cet appareil. N'y enregistre pas encore de données sensibles ou de vrais dossiers clients. La synchronisation sécurisée sera ajoutée ensuite.</div>
+  <section class="stats">
+    <div class="stat"><span>Total restant à récupérer</span><strong id="totalDebt">0 FCFA</strong></div>
+    <div class="stat"><span>Clients enregistrés</span><strong id="clientCount">0</strong></div>
+    <div class="stat"><span>Crédits non soldés</span><strong id="openCount">0</strong></div>
+  </section>
+  <div class="layout">
+    <aside class="panel">
+      <h2>Ajouter un client</h2>
+      <form id="clientForm">
+        <label for="clientName">Nom du client *</label><input id="clientName" required maxlength="70" placeholder="Ex. Aminata Koné">
+        <label for="clientPhone">Téléphone (facultatif)</label><input id="clientPhone" inputmode="tel" maxlength="20" placeholder="Ex. 07 00 00 00 00">
+        <button class="full" type="submit">+ Enregistrer le client</button>
+      </form>
+      <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+      <h2>Enregistrer un crédit</h2>
+      <form id="creditForm">
+        <label for="creditClient">Client *</label><select id="creditClient" required><option value="">Choisir un client</option></select>
+        <label for="creditAmount">Montant (FCFA) *</label><input id="creditAmount" type="number" min="1" step="1" required placeholder="Ex. 15000">
+        <label for="creditNote">Motif (facultatif)</label><input id="creditNote" maxlength="100" placeholder="Ex. Épicerie">
+        <button class="full" type="submit">Enregistrer le crédit</button>
+      </form>
+    </aside>
+    <section class="panel">
+      <div class="tabs">
+        <button class="tab active" data-tab="clients">Mes clients</button>
+        <button class="tab" data-tab="history">Historique</button>
+      </div>
+      <div id="clientsView">
+        <div class="toolbar"><h2 style="margin:0">Liste des clients</h2><input id="search" placeholder="Rechercher un client…"></div>
+        <div id="clientList" class="empty">Aucun client pour le moment. Ajoute ton premier client.</div>
+      </div>
+      <div id="historyView" class="hidden">
+        <div class="toolbar"><h2 style="margin:0">Derniers mouvements</h2><button class="secondary" id="exportBtn" type="button">Exporter CSV</button></div>
+        <div id="historyList" class="empty">Aucun mouvement enregistré.</div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer>KrediPro CI • Prototype de démonstration • Montants en francs CFA</footer>
+
+<script>
+(() => {
+  const KEY = "kredipro_ci_demo_v1";
+  let db = load();
+  const $ = id => document.getElementById(id);
+  const money = n => new Intl.NumberFormat("fr-FR").format(n) + " FCFA";
+  function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || {clients:[],moves:[]}; } catch { return {clients:[],moves:[]}; } }
+  function save(){ localStorage.setItem(KEY, JSON.stringify(db)); render(); }
+  function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+  function balance(clientId){ return db.moves.filter(m=>m.clientId===clientId).reduce((s,m)=>s+(m.type==="credit"?m.amount:-m.amount),0); }
+  function dateLabel(d){ return new Date(d).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}); }
+  function render(){
+    const debt = db.clients.reduce((s,c)=>s+Math.max(0,balance(c.id)),0);
+    $("totalDebt").textContent=money(debt);
+    $("clientCount").textContent=db.clients.length;
+    $("openCount").textContent=db.clients.filter(c=>balance(c.id)>0).length;
+    $("creditClient").innerHTML='<option value="">Choisir un client</option>'+db.clients.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
+    const q=$("search").value.toLocaleLowerCase("fr");
+    const clients=db.clients.filter(c=>(c.name+" "+(c.phone||"")).toLocaleLowerCase("fr").includes(q));
+    $("clientList").className=clients.length?"":"empty";
+    $("clientList").innerHTML=clients.length?clients.map(c=>{
+      const b=balance(c.id);
+      return `<article class="client"><div><strong>${esc(c.name)}</strong><div class="muted">${esc(c.phone||"Téléphone non renseigné")}</div><div class="muted">${db.moves.filter(m=>m.clientId===c.id).length} mouvement(s)</div><div class="actions"><button class="secondary" data-action="payment" data-id="${c.id}" ${b<=0?"disabled":""}>Remboursement</button><button class="secondary" data-action="whatsapp" data-id="${c.id}" ${!c.phone||b<=0?"disabled":""}>Rappel WhatsApp</button><button class="danger" data-action="delete" data-id="${c.id}">Supprimer</button></div></div><div class="amount" style="color:${b>0?"#b42318":"#166534"}">${money(Math.max(0,b))}</div></article>`;
+    }).join(""):"Aucun client trouvé.";
+    const moves=[...db.moves].sort((a,b)=>b.date.localeCompare(a.date));
+    $("historyList").className=moves.length?"":"empty";
+    $("historyList").innerHTML=moves.length?moves.map(m=>{
+      const c=db.clients.find(x=>x.id===m.clientId);
+      return `<div class="history-item"><div><strong>${m.type==="credit"?"Crédit accordé":"Remboursement"} — ${esc(c?.name||"Client supprimé")}</strong><div class="muted">${esc(m.note||"")} • ${dateLabel(m.date)}</div></div><strong style="color:${m.type==="credit"?"#b42318":"#166534"}">${m.type==="credit"?"+":"−"}${money(m.amount)}</strong></div>`;
+    }).join(""):"Aucun mouvement enregistré.";
+  }
+  $("clientForm").addEventListener("submit",e=>{
+    e.preventDefault();
+    const name=$("clientName").value.trim(), phone=$("clientPhone").value.trim();
+    if(!name)return;
+    db.clients.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name,phone});
+    $("clientForm").reset();save();
+  });
+  $("creditForm").addEventListener("submit",e=>{
+    e.preventDefault();
+    const clientId=$("creditClient").value, amount=Number($("creditAmount").value);
+    if(!clientId||!Number.isSafeInteger(amount)||amount<=0)return alert("Vérifie le client et le montant.");
+    db.moves.push({id:String(Date.now()),clientId,amount,type:"credit",note:$("creditNote").value.trim(),date:new Date().toISOString()});
+    $("creditForm").reset();save();
+  });
+  $("clientList").addEventListener("click",e=>{
+    const b=e.target.closest("button[data-action]");if(!b)return;
+    const c=db.clients.find(x=>x.id===b.dataset.id);if(!c)return;
+    if(b.dataset.action==="payment"){
+      const current=balance(c.id);const raw=prompt(`Solde actuel : ${money(current)}\nMontant du remboursement (FCFA) :`);
+      if(raw===null)return;const amount=Number(raw);
+      if(!Number.isSafeInteger(amount)||amount<=0||amount>current)return alert("Montant invalide. Il doit être positif et ne pas dépasser le solde.");
+      db.moves.push({id:String(Date.now()),clientId:c.id,amount,type:"payment",note:"Remboursement",date:new Date().toISOString()});save();
+    } else if(b.dataset.action==="whatsapp"){
+      const phone=c.phone.replace(/\D/g,"");const msg=encodeURIComponent(`Bonjour ${c.name}, petit rappel concernant votre solde de ${money(balance(c.id))}. Merci et bonne journée.`);
+      window.open(`https://wa.me/${phone}?text=${msg}`,"_blank","noopener");
+    } else if(b.dataset.action==="delete"){
+      if(!confirm(`Supprimer ${c.name} et son historique ? Cette action est irréversible.`))return;
+      db.clients=db.clients.filter(x=>x.id!==c.id);db.moves=db.moves.filter(m=>m.clientId!==c.id);save();
+    }
+  });
+  $("search").addEventListener("input",render);
+  document.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>{
+    document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===btn));
+    $("clientsView").classList.toggle("hidden",btn.dataset.tab!=="clients");
+    $("historyView").classList.toggle("hidden",btn.dataset.tab!=="history");
+  }));
+  $("exportBtn").addEventListener("click",()=>{
+    const rows=[["Date","Client","Type","Montant FCFA","Motif"],...db.moves.map(m=>[m.date,db.clients.find(c=>c.id===m.clientId)?.name||"",m.type==="credit"?"Crédit":"Remboursement",m.amount,m.note||""])];
+    const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\n");
+    const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download="kredipro-historique.csv";a.click();URL.revokeObjectURL(url);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
