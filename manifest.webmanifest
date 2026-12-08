@@ -1,0 +1,9 @@
+{
+  "name": "KrediPro CI",
+  "short_name": "KrediPro",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f7f4",
+  "theme_color": "#14532d",
+  "description": "Prototype de gestion des crédits pour commerçants"
+}
